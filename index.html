@@ -776,7 +776,7 @@
         </div>
 
         <div class="hud-actions">
-          <button id="soundToggleBtn" class="hud-btn" type="button">효과음 켜기</button>
+          <button id="soundToggleBtn" class="hud-btn" type="button">효과음 켜짐</button>
           <button id="restartBtn" class="hud-btn" type="button">다시 시작</button>
         </div>
       </div>
@@ -1221,6 +1221,8 @@
         retryCount: 0,
         lastStateSentMs: 0,
         lastInputSentMs: 0,
+        stateSeq: 0,
+        lastStateSeq: 0,
         connectTimeoutId: null,
         netPuck: {
           x: CENTER_X,
@@ -1869,7 +1871,7 @@
       function handleGoalScored(isBottomScored) {
         const is2P = state.mode === '2p';
         const isOnlineHost = state.mode === 'online' && online.role === 'host';
-        sound.playGoal(is2P || isOnlineHost ? true : isBottomScored);
+        sound.playGoal(is2P ? true : isBottomScored);
 
         if (isBottomScored) {
           state.bottomScore += 1;
@@ -2484,6 +2486,8 @@
         online.role = null;
         online.roomCode = '';
         online.retryCount = 0;
+        online.stateSeq = 0;
+        online.lastStateSeq = 0;
         online.netPuck.hasData = false;
         online.netTopMallet.hasData = false;
 
@@ -2507,8 +2511,10 @@
         if (!force && now - online.lastStateSentMs < 20) return;
         online.lastStateSentMs = now;
         try {
+          online.stateSeq += 1;
           online.conn.send({
             t: 's',
+            n: online.stateSeq,
             p: [
               Math.round(puck.x * 10) / 10,
               Math.round(puck.y * 10) / 10,
@@ -2539,6 +2545,21 @@
             vy: Math.round(-bottomMallet.vy),
           });
         } catch (err) {}
+      }
+
+      function resetGuestOwnMallet() {
+        bottomMallet.x = CENTER_X;
+        bottomMallet.y = PLAY_BOTTOM - 96;
+        bottomMallet.frameStartX = bottomMallet.x;
+        bottomMallet.frameStartY = bottomMallet.y;
+        bottomMallet.prevX = bottomMallet.x;
+        bottomMallet.prevY = bottomMallet.y;
+        bottomMallet.targetX = bottomMallet.x;
+        bottomMallet.targetY = bottomMallet.y;
+        bottomMallet.sampleHistory.length = 0;
+        bottomMallet.vx = 0;
+        bottomMallet.vy = 0;
+        puck.trail = [];
       }
 
       function applyOnlineRematchStart() {
@@ -2621,6 +2642,13 @@
           }
 
           if (online.role === 'guest' && data.t === 's') {
+            // 종료 창이 떠 있는 동안에는 스냅샷을 무시한다 (rematch 메시지로만 재개)
+            if (state.phase === 'GAME_OVER') return;
+            // 순서가 뒤바뀌어 늦게 도착한 스냅샷은 버린다
+            if (typeof data.n === 'number') {
+              if (data.n <= online.lastStateSeq) return;
+              online.lastStateSeq = data.n;
+            }
             if (Array.isArray(data.p) && data.p.length >= 4) {
               const rx = TABLE_W - safeFinite(data.p[0], CENTER_X);
               const ry = TABLE_H - safeFinite(data.p[1], CENTER_Y);
@@ -2657,8 +2685,8 @@
             }
 
             if (data.st === 'COUNTDOWN' || data.st === 'PLAYING' || data.st === 'GOAL_PAUSE') {
-              if (state.phase === 'GAME_OVER') {
-                gameOverlay.classList.add('hidden');
+              if (data.st === 'COUNTDOWN' && state.phase === 'GOAL_PAUSE') {
+                resetGuestOwnMallet(); // 방장의 서브 위치 리셋과 맞춘다
               }
               state.phase = data.st;
               if (data.st === 'COUNTDOWN') {
@@ -2799,6 +2827,9 @@
             createOnlineRoom();
             return;
           }
+          if (online.status === 'connected' && online.conn && online.conn.open) {
+            return; // P2P 연결이 살아 있으면 신호 서버 오류로 대전을 끊지 않는다
+          }
           cleanupOnlineSession(true);
           setOnlineFeedback('서버 연결에 실패했습니다. 잠시 후 다시 시도해 주세요.', true);
         });
@@ -2862,6 +2893,9 @@
         });
 
         peer.on('error', (err) => {
+          if (online.status === 'connected' && online.conn && online.conn.open) {
+            return; // P2P 연결이 살아 있으면 신호 서버 오류로 대전을 끊지 않는다
+          }
           cleanupOnlineSession(true);
           if (err && err.type === 'peer-unavailable') {
             setOnlineFeedback('방을 찾을 수 없습니다. 코드를 확인해 주세요.', true);
@@ -3195,7 +3229,10 @@
           state.shakeTime = Math.max(0, state.shakeTime - dt);
         }
 
-        if (state.phase === 'COUNTDOWN') {
+        const isOnlineGuest = state.mode === 'online' && online.role === 'guest';
+        if (isOnlineGuest) {
+          // 참가자는 방장 스냅샷이 알려 주는 phase만 따른다 (로컬 타이머·리셋 금지)
+        } else if (state.phase === 'COUNTDOWN') {
           state.countdownTimer -= dt;
           if (state.countdownTimer <= 0) {
             state.phase = 'PLAYING';
@@ -3412,7 +3449,7 @@
 
       soundToggleBtn.addEventListener('click', () => {
         const isOn = sound.toggle();
-        soundToggleBtn.textContent = isOn ? '효과음 켜기' : '효과음 끄기';
+        soundToggleBtn.textContent = isOn ? '효과음 켜짐' : '효과음 꺼짐';
         soundToggleBtn.classList.toggle('muted', !isOn);
       });
 
