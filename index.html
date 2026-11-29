@@ -10,7 +10,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="air-hockey-icon.png" />
   <link rel="apple-touch-icon" href="air-hockey-icon.png" />
   <link rel="icon" type="image/png" href="air-hockey-icon.png" />
-  <title>에어 하키</title>
+  <title>에어 하키 - 1인용 · 2인용 · 온라인 아케이드</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     /* ==========================================================================
        1. 전역 레이아웃 및 iPad / 모바일 Safari 대응 (100dvh, Safe Area, 스크롤 차단)
@@ -303,6 +304,43 @@
       text-overflow: ellipsis;
     }
 
+    .online-status-bar {
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 29px;
+      padding: 4px 10px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      color: #e2e8f0;
+      font-size: 0.74rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #64748b;
+      flex-shrink: 0;
+    }
+
+    .status-dot.waiting {
+      background: #fbbf24;
+      box-shadow: 0 0 8px rgba(251, 191, 36, 0.75);
+    }
+
+    .status-dot.connected {
+      background: #34d399;
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+    }
+
     /* ==========================================================================
        3. 게임 캔버스 스테이지 & 시작 / 게임 오버 모달 오버레이
        ========================================================================== */
@@ -431,7 +469,7 @@
 
     .modal-mode-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 6px;
     }
 
@@ -498,6 +536,173 @@
       margin-top: 3px;
       font-size: 0.71rem;
       color: #94a3b8;
+    }
+
+    .modal-online-lobby {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: left;
+    }
+
+    .online-card {
+      background: rgba(2, 6, 23, 0.64);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .online-card-title {
+      font-size: 0.73rem;
+      font-weight: 800;
+      color: #94a3b8;
+    }
+
+    .online-action-btn {
+      width: 100%;
+      padding: 9px 12px;
+      border: none;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #06b6d4, #0284c7);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(6, 182, 212, 0.35);
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .online-action-btn:active {
+      transform: scale(0.97);
+    }
+
+    .online-action-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .created-room-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding-top: 2px;
+    }
+
+    .room-code-display {
+      width: 100%;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      font-size: 1.55rem;
+      font-weight: 900;
+      letter-spacing: 0.22em;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(34, 211, 238, 0.45);
+      color: #22d3ee;
+    }
+
+    .online-btn-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .online-mini-btn {
+      padding: 7px 6px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(30, 41, 59, 0.92);
+      color: #e2e8f0;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+
+    .online-mini-btn:active {
+      transform: scale(0.96);
+    }
+
+    .join-input-row {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .room-code-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      background: rgba(15, 23, 42, 0.95);
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-align: center;
+      outline: none;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+
+    .room-code-input:focus {
+      border-color: #22d3ee;
+    }
+
+    .join-submit-btn {
+      flex-shrink: 0;
+      padding: 8px 14px;
+      border: none;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #f43f5e, #e11d48);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(225, 29, 72, 0.36);
+    }
+
+    .join-submit-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .online-feedback {
+      font-size: 0.75rem;
+      line-height: 1.4;
+      text-align: center;
+      color: #bae6fd;
+      min-height: 18px;
+      word-break: keep-all;
+    }
+
+    .online-feedback.error {
+      color: #fda4af;
+    }
+
+    .cancel-online-btn {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(30, 41, 59, 0.75);
+      color: #cbd5e1;
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
     }
 
     .start-cta {
@@ -580,6 +785,7 @@
         <div class="mode-bar" role="group" aria-label="게임 모드 선택">
           <button type="button" class="mode-btn active" data-mode="1p">1인용</button>
           <button type="button" class="mode-btn" data-mode="2p">2인용</button>
+          <button type="button" class="mode-btn" data-mode="online">온라인</button>
         </div>
 
         <div id="hudDiffBar" class="difficulty-bar" role="group" aria-label="난이도 선택">
@@ -591,6 +797,11 @@
 
         <div id="hud2pGuide" class="two-p-guide hidden">
           상단 P2 · 하단 P1 동시 터치 대전
+        </div>
+
+        <div id="hudOnlineBar" class="online-status-bar hidden">
+          <span id="hudOnlineDot" class="status-dot"></span>
+          <span id="hudOnlineText">미연결</span>
         </div>
       </div>
     </header>
@@ -613,8 +824,9 @@
             <div class="modal-diff-box">
               <span class="modal-diff-label">게임 모드</span>
               <div class="modal-mode-grid" role="group" aria-label="모달 게임 모드 선택">
-                <button type="button" class="modal-mode-btn active" data-mode="1p">1인용 (VS AI)</button>
-                <button type="button" class="modal-mode-btn" data-mode="2p">2인용 (로컬 대전)</button>
+                <button type="button" class="modal-mode-btn active" data-mode="1p">1인용</button>
+                <button type="button" class="modal-mode-btn" data-mode="2p">2인용</button>
+                <button type="button" class="modal-mode-btn" data-mode="online">온라인</button>
               </div>
             </div>
 
@@ -631,6 +843,40 @@
               <strong>상단 P2 · 하단 P1 동시 터치 대전</strong><br />
               화면 위·아래 진영을 동시에 터치해 대결하세요.<br />
               <span class="kbd-hint">(PC 키보드: 상단 WASD / 하단 방향키)</span>
+            </div>
+
+            <div id="modalOnlineLobby" class="modal-online-lobby hidden">
+              <div class="online-card">
+                <span class="online-card-title">1. 새 대전방 만들기</span>
+                <button id="createRoomBtn" type="button" class="online-action-btn">방 만들기 (방장)</button>
+                <div id="createdRoomPanel" class="created-room-panel hidden">
+                  <div id="roomCodeText" class="room-code-display">----</div>
+                  <div class="online-btn-row">
+                    <button id="copyCodeBtn" type="button" class="online-mini-btn">코드 복사</button>
+                    <button id="copyLinkBtn" type="button" class="online-mini-btn">초대 링크 복사</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="online-card">
+                <span class="online-card-title">2. 방 코드로 참가하기</span>
+                <div class="join-input-row">
+                  <input
+                    id="roomCodeInput"
+                    class="room-code-input"
+                    type="text"
+                    maxlength="4"
+                    inputmode="numeric"
+                    pattern="[0-9]*"
+                    placeholder="4자리 코드"
+                    aria-label="4자리 방 코드 입력"
+                  />
+                  <button id="joinRoomBtn" type="button" class="join-submit-btn">입장하기</button>
+                </div>
+              </div>
+
+              <div id="onlineStatusMsg" class="online-feedback">방 코드를 만들거나 입력해 대전을 시작하세요.</div>
+              <button id="cancelOnlineBtn" type="button" class="cancel-online-btn hidden">취소 / 초기화</button>
             </div>
 
             <button id="startMatchBtn" type="button" class="start-cta">게임 시작</button>
@@ -907,8 +1153,22 @@
 
       const hudDiffBar = document.getElementById('hudDiffBar');
       const hud2pGuide = document.getElementById('hud2pGuide');
+      const hudOnlineBar = document.getElementById('hudOnlineBar');
+      const hudOnlineDot = document.getElementById('hudOnlineDot');
+      const hudOnlineText = document.getElementById('hudOnlineText');
       const modalDiffBox = document.getElementById('modalDiffBox');
       const modal2pGuide = document.getElementById('modal2pGuide');
+      const modalOnlineLobby = document.getElementById('modalOnlineLobby');
+
+      const createRoomBtn = document.getElementById('createRoomBtn');
+      const createdRoomPanel = document.getElementById('createdRoomPanel');
+      const roomCodeText = document.getElementById('roomCodeText');
+      const copyCodeBtn = document.getElementById('copyCodeBtn');
+      const copyLinkBtn = document.getElementById('copyLinkBtn');
+      const roomCodeInput = document.getElementById('roomCodeInput');
+      const joinRoomBtn = document.getElementById('joinRoomBtn');
+      const onlineStatusMsg = document.getElementById('onlineStatusMsg');
+      const cancelOnlineBtn = document.getElementById('cancelOnlineBtn');
 
       const gameOverlay = document.getElementById('gameOverlay');
       const modalTag = document.getElementById('modalTag');
@@ -935,7 +1195,7 @@
       };
 
       const state = {
-        mode: '1p', // '1p' | '2p'
+        mode: '1p', // '1p' | '2p' | 'online'
         phase: 'MENU', // 'MENU' | 'COUNTDOWN' | 'PLAYING' | 'GOAL_PAUSE' | 'GAME_OVER'
         difficulty: 'normal',
         bottomScore: 0,
@@ -949,6 +1209,31 @@
         shakeTime: 0,
         shakeIntensity: 0,
         lastTimestamp: 0,
+      };
+
+      const PEER_ID_PREFIX = 'ah-kr-';
+      const online = {
+        peer: null,
+        conn: null,
+        role: null, // 'host' | 'guest' | null
+        roomCode: '',
+        status: 'idle', // 'idle' | 'creating' | 'waiting' | 'joining' | 'connected'
+        retryCount: 0,
+        lastStateSentMs: 0,
+        lastInputSentMs: 0,
+        connectTimeoutId: null,
+        netPuck: {
+          x: CENTER_X,
+          y: CENTER_Y,
+          vx: 0,
+          vy: 0,
+          hasData: false,
+        },
+        netTopMallet: {
+          x: CENTER_X,
+          y: PLAY_TOP + 96,
+          hasData: false,
+        },
       };
 
       const puck = {
@@ -1324,6 +1609,10 @@
           mallet.sampleHistory.length = 0;
         }
         recordPointerSample(mallet, pos.x, pos.y, timeMs);
+
+        if (state.mode === 'online' && online.role === 'guest' && isBottom) {
+          sendGuestMalletPacket(resetHistory);
+        }
       }
 
       function processCoalescedMove(mallet, isBottom, e) {
@@ -1579,7 +1868,8 @@
 
       function handleGoalScored(isBottomScored) {
         const is2P = state.mode === '2p';
-        sound.playGoal(is2P ? true : isBottomScored);
+        const isOnlineHost = state.mode === 'online' && online.role === 'host';
+        sound.playGoal(is2P || isOnlineHost ? true : isBottomScored);
 
         if (isBottomScored) {
           state.bottomScore += 1;
@@ -1589,10 +1879,20 @@
           spawnSparks(puck.x, PLAY_TOP + 6, '#22d3ee', 26, 460);
         } else {
           state.topScore += 1;
-          state.bannerText = is2P ? 'P2 득점!' : 'AI 득점!';
+          state.bannerText = is2P ? 'P2 득점!' : isOnlineHost ? '상대 득점!' : 'AI 득점!';
           state.bannerColor = '#22d3ee';
           state.nextServeSide = 'BOTTOM';
           spawnSparks(puck.x, PLAY_BOTTOM - 6, '#fb7185', 26, 460);
+        }
+
+        if (isOnlineHost) {
+          sendHostEvent({
+            t: 'e',
+            k: 'goal',
+            w: isBottomScored ? 'host' : 'guest',
+            x: Math.round(puck.x),
+            y: Math.round(puck.y),
+          });
         }
 
         updateScoreboardUI();
@@ -1606,6 +1906,28 @@
         if (state.bottomScore >= WINNING_SCORE || state.topScore >= WINNING_SCORE) {
           const bottomWon = state.bottomScore >= WINNING_SCORE;
           state.phase = 'GAME_OVER';
+
+          if (isOnlineHost) {
+            sound.playMatchEnd(bottomWon);
+            sendHostEvent({
+              t: 'e',
+              k: 'win',
+              w: bottomWon ? 'host' : 'guest',
+              sc: [state.topScore, state.bottomScore],
+            });
+            sendHostStateSnapshot(true);
+            modalTag.textContent = `최종 스코어 상대 ${state.topScore} : ${state.bottomScore} 나`;
+            modalHeading.textContent = bottomWon ? '온라인 승리!' : '온라인 패배';
+            modalHeading.className = 'modal-heading ' + (bottomWon ? 'win' : 'lose');
+            modalText.innerHTML = bottomWon
+              ? `먼저 <strong>${WINNING_SCORE}점</strong>을 달성해 온라인 대전에서 승리했습니다!`
+              : `상대가 먼저 <strong>${WINNING_SCORE}점</strong>을 획득했습니다.<br />다시 대결을 신청해 설욕해 보세요!`;
+            modalOnlineLobby.classList.add('hidden');
+            startMatchBtn.textContent = '다시 대결 신청';
+            startMatchBtn.classList.remove('hidden');
+            gameOverlay.classList.remove('hidden');
+            return;
+          }
 
           if (is2P) {
             sound.playMatchEnd(true);
@@ -1626,10 +1948,14 @@
           }
 
           startMatchBtn.textContent = '다시 하기';
+          startMatchBtn.classList.remove('hidden');
           gameOverlay.classList.remove('hidden');
         } else {
           state.phase = 'GOAL_PAUSE';
           state.goalPauseTimer = 0.95;
+          if (isOnlineHost) {
+            sendHostStateSnapshot(true);
+          }
         }
       }
 
@@ -1683,6 +2009,17 @@
             const sparkCount = Math.min(18, Math.floor(impactSpeed / 80) + 4);
             spawnSparks(hitX, hitY, accent, sparkCount, Math.min(440, impactSpeed * 0.42));
 
+            if (state.mode === 'online' && online.role === 'host') {
+              sendHostEvent({
+                t: 'e',
+                k: 'hit',
+                v: Math.round(impactSpeed),
+                x: Math.round(hitX),
+                y: Math.round(hitY),
+                c: mallet === topMallet ? 'top' : 'bot',
+              });
+            }
+
             if (impactSpeed > 560) {
               shockwaves.push({
                 x: hitX,
@@ -1698,6 +2035,18 @@
               state.shakeIntensity = 4;
             }
           }
+        }
+      }
+
+      function emitHostWallBounce(bounceSpd, wx, wy) {
+        if (state.mode === 'online' && online.role === 'host' && bounceSpd > 96) {
+          sendHostEvent({
+            t: 'e',
+            k: 'wall',
+            v: Math.round(bounceSpd),
+            x: Math.round(wx),
+            y: Math.round(wy),
+          });
         }
       }
 
@@ -1718,6 +2067,7 @@
               const bounceSpd = Math.abs(puck.vy);
               puck.vy = bounceSpd * WALL_RESTITUTION;
               sound.playWallBounce(bounceSpd);
+              emitHostWallBounce(bounceSpd, puck.x, PLAY_TOP + 2);
               if (bounceSpd > 260) {
                 spawnSparks(puck.x, PLAY_TOP + 2, '#94a3b8', 5, 180);
               }
@@ -1738,6 +2088,7 @@
               const bounceSpd = Math.abs(puck.vy);
               puck.vy = -bounceSpd * WALL_RESTITUTION;
               sound.playWallBounce(bounceSpd);
+              emitHostWallBounce(bounceSpd, puck.x, PLAY_BOTTOM - 2);
               if (bounceSpd > 260) {
                 spawnSparks(puck.x, PLAY_BOTTOM - 2, '#94a3b8', 5, 180);
               }
@@ -1752,6 +2103,7 @@
             const bounceSpd = Math.abs(puck.vx);
             puck.vx = bounceSpd * WALL_RESTITUTION;
             sound.playWallBounce(bounceSpd);
+            emitHostWallBounce(bounceSpd, PLAY_LEFT + 2, puck.y);
             if (bounceSpd > 260) {
               spawnSparks(PLAY_LEFT + 2, puck.y, '#94a3b8', 5, 180);
             }
@@ -1762,6 +2114,7 @@
             const bounceSpd = Math.abs(puck.vx);
             puck.vx = -bounceSpd * WALL_RESTITUTION;
             sound.playWallBounce(bounceSpd);
+            emitHostWallBounce(bounceSpd, PLAY_RIGHT - 2, puck.y);
             if (bounceSpd > 260) {
               spawnSparks(PLAY_RIGHT - 2, puck.y, '#94a3b8', 5, 180);
             }
@@ -1811,6 +2164,7 @@
                 puck.vx -= (1 + WALL_RESTITUTION) * vn * nx;
                 puck.vy -= (1 + WALL_RESTITUTION) * vn * ny;
                 sound.playWallBounce(Math.abs(vn));
+                emitHostWallBounce(Math.abs(vn), puck.x, puck.y);
               }
             }
           }
@@ -1843,6 +2197,7 @@
               puck.vx -= (1 + WALL_RESTITUTION) * vn * nx;
               puck.vy -= (1 + WALL_RESTITUTION) * vn * ny;
               sound.playWallBounce(Math.abs(vn));
+              emitHostWallBounce(Math.abs(vn), post.x, post.y);
             }
           }
         }
@@ -1879,6 +2234,10 @@
         mallet.targetX = pos.x;
         mallet.targetY = pos.y;
         recordPointerSample(mallet, pos.x, pos.y, nowMs);
+
+        if (state.mode === 'online' && online.role === 'guest' && isBottom) {
+          sendGuestMalletPacket(false);
+        }
       }
 
       function updateHumanMalletKinematics(mallet, dt, dtScale, nowMs) {
@@ -1928,7 +2287,40 @@
 
         updateHumanMalletKinematics(bottomMallet, dt, dtScale, nowMs);
 
-        if (state.mode === '2p') {
+        // 온라인 참가자(Guest)는 로컬 입력을 1:1 유지하면서 방장 패킷 좌표를 부드럽게 보간 렌더링
+        if (state.mode === 'online' && online.role === 'guest') {
+          const interpAlpha = 1 - Math.pow(0.0015, dt);
+          if (online.netTopMallet.hasData) {
+            topMallet.x += (online.netTopMallet.x - topMallet.x) * interpAlpha;
+            topMallet.y += (online.netTopMallet.y - topMallet.y) * interpAlpha;
+          }
+          if (online.netPuck.hasData) {
+            if (state.phase === 'PLAYING') {
+              puck.x += online.netPuck.vx * dt;
+              puck.y += online.netPuck.vy * dt;
+            }
+            puck.x += (online.netPuck.x - puck.x) * interpAlpha;
+            puck.y += (online.netPuck.y - puck.y) * interpAlpha;
+            puck.vx = online.netPuck.vx;
+            puck.vy = online.netPuck.vy;
+
+            const speed = Math.hypot(puck.vx, puck.vy);
+            if (state.phase === 'PLAYING' && speed > 340) {
+              puck.trail.push({ x: puck.x, y: puck.y, alpha: Math.min(0.58, speed / 1850) });
+              if (puck.trail.length > 9) puck.trail.shift();
+            } else if (puck.trail.length > 0) {
+              puck.trail.shift();
+            }
+          }
+
+          bottomMallet.frameStartX = bottomMallet.x;
+          bottomMallet.frameStartY = bottomMallet.y;
+          topMallet.frameStartX = topMallet.x;
+          topMallet.frameStartY = topMallet.y;
+          return;
+        }
+
+        if (state.mode === '2p' || (state.mode === 'online' && online.role === 'host')) {
           updateHumanMalletKinematics(topMallet, dt, dtScale, nowMs);
         }
 
@@ -1940,6 +2332,9 @@
           bottomMallet.frameStartY = bottomMallet.y;
           topMallet.frameStartX = topMallet.x;
           topMallet.frameStartY = topMallet.y;
+          if (state.mode === 'online' && online.role === 'host') {
+            sendHostStateSnapshot(false);
+          }
           return;
         }
 
@@ -1948,6 +2343,9 @@
           bottomMallet.frameStartY = bottomMallet.y;
           topMallet.frameStartX = topMallet.x;
           topMallet.frameStartY = topMallet.y;
+          if (state.mode === 'online' && online.role === 'host' && state.phase === 'GOAL_PAUSE') {
+            sendHostStateSnapshot(false);
+          }
           return;
         }
 
@@ -1995,11 +2393,484 @@
         } else if (puck.trail.length > 0) {
           puck.trail.shift();
         }
+
+        if (state.mode === 'online' && online.role === 'host') {
+          sendHostStateSnapshot(false);
+        }
       }
 
       /* ========================================================================
-         9. 모드 전환, 난이도 전환 및 매치 시작 제어
+         9. PeerJS 1:1 온라인 대전 동기화 및 모드 전환 제어
          ======================================================================== */
+      function copyTextToClipboard(text, btnEl, defaultLabel) {
+        let copied = false;
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          copied = document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (err) {
+          copied = false;
+        }
+
+        if (!copied && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+
+        if (btnEl) {
+          btnEl.textContent = '복사됨!';
+          setTimeout(() => {
+            btnEl.textContent = defaultLabel;
+          }, 1400);
+        }
+      }
+
+      function setOnlineFeedback(message, isError = false) {
+        onlineStatusMsg.textContent = message;
+        onlineStatusMsg.classList.toggle('error', Boolean(isError));
+      }
+
+      function updateOnlineHudBadge() {
+        hudOnlineDot.classList.remove('waiting', 'connected');
+        if (online.status === 'connected' && online.roomCode) {
+          hudOnlineDot.classList.add('connected');
+          hudOnlineText.textContent = `방 코드: ${online.roomCode} · 연결됨`;
+        } else if ((online.status === 'waiting' || online.status === 'creating') && online.roomCode) {
+          hudOnlineDot.classList.add('waiting');
+          hudOnlineText.textContent = `대기 중 · 코드: ${online.roomCode}`;
+        } else if (online.status === 'joining') {
+          hudOnlineDot.classList.add('waiting');
+          hudOnlineText.textContent = '방 연결 중...';
+        } else {
+          hudOnlineText.textContent = '미연결';
+        }
+        restartBtn.textContent = state.mode === 'online' ? '나가기' : '다시 시작';
+      }
+
+      function resetOnlineLobbyControls() {
+        createRoomBtn.disabled = false;
+        joinRoomBtn.disabled = false;
+        roomCodeInput.disabled = false;
+        createdRoomPanel.classList.add('hidden');
+        roomCodeText.textContent = '----';
+        cancelOnlineBtn.classList.add('hidden');
+      }
+
+      function cleanupOnlineSession(resetToIdle = true) {
+        if (online.connectTimeoutId) {
+          clearTimeout(online.connectTimeoutId);
+          online.connectTimeoutId = null;
+        }
+        try {
+          if (online.conn) {
+            online.conn.close();
+          }
+        } catch (err) {}
+        try {
+          if (online.peer) {
+            online.peer.destroy();
+          }
+        } catch (err) {}
+
+        online.conn = null;
+        online.peer = null;
+        online.role = null;
+        online.roomCode = '';
+        online.retryCount = 0;
+        online.netPuck.hasData = false;
+        online.netTopMallet.hasData = false;
+
+        if (resetToIdle) {
+          online.status = 'idle';
+          resetOnlineLobbyControls();
+        }
+        updateOnlineHudBadge();
+      }
+
+      function sendHostEvent(payload) {
+        if (state.mode !== 'online' || online.role !== 'host' || !online.conn || !online.conn.open) return;
+        try {
+          online.conn.send(payload);
+        } catch (err) {}
+      }
+
+      function sendHostStateSnapshot(force = false) {
+        if (state.mode !== 'online' || online.role !== 'host' || !online.conn || !online.conn.open) return;
+        const now = performance.now();
+        if (!force && now - online.lastStateSentMs < 20) return;
+        online.lastStateSentMs = now;
+        try {
+          online.conn.send({
+            t: 's',
+            p: [
+              Math.round(puck.x * 10) / 10,
+              Math.round(puck.y * 10) / 10,
+              Math.round(puck.vx),
+              Math.round(puck.vy),
+            ],
+            h: [
+              Math.round(bottomMallet.x * 10) / 10,
+              Math.round(bottomMallet.y * 10) / 10,
+            ],
+            sc: [state.topScore, state.bottomScore],
+            st: state.phase,
+          });
+        } catch (err) {}
+      }
+
+      function sendGuestMalletPacket(force = false) {
+        if (state.mode !== 'online' || online.role !== 'guest' || !online.conn || !online.conn.open) return;
+        const now = performance.now();
+        if (!force && now - online.lastInputSentMs < 18) return;
+        online.lastInputSentMs = now;
+        try {
+          online.conn.send({
+            t: 'm',
+            x: Math.round((TABLE_W - bottomMallet.x) * 10) / 10,
+            y: Math.round((TABLE_H - bottomMallet.y) * 10) / 10,
+            vx: Math.round(-bottomMallet.vx),
+            vy: Math.round(-bottomMallet.vy),
+          });
+        } catch (err) {}
+      }
+
+      function applyOnlineRematchStart() {
+        sound.unlock();
+        sound.playClick();
+        state.bottomScore = 0;
+        state.topScore = 0;
+        updateScoreboardUI();
+        particles.length = 0;
+        shockwaves.length = 0;
+        bottomMallet.pointerId = null;
+        topMallet.pointerId = null;
+        resetPositionsForServe('CENTER');
+
+        online.netPuck.x = CENTER_X;
+        online.netPuck.y = CENTER_Y;
+        online.netPuck.vx = 0;
+        online.netPuck.vy = 0;
+        online.netPuck.hasData = true;
+        online.netTopMallet.x = CENTER_X;
+        online.netTopMallet.y = PLAY_TOP + 96;
+        online.netTopMallet.hasData = true;
+
+        gameOverlay.classList.add('hidden');
+        state.phase = 'COUNTDOWN';
+        state.countdownTimer = 0.7;
+        state.bannerText = '준비!';
+        state.bannerColor = '#22d3ee';
+        state.bannerAlpha = 1;
+
+        if (online.role === 'host') {
+          sendHostStateSnapshot(true);
+        }
+      }
+
+      function handlePeerDisconnected() {
+        if (state.mode !== 'online' || online.status === 'idle') return;
+        cleanupOnlineSession(true);
+        state.phase = 'MENU';
+        modalTag.textContent = '1:1 온라인 대전';
+        modalHeading.textContent = '연결 종료';
+        modalHeading.className = 'modal-heading lose';
+        modalText.innerHTML = '상대방과 연결이 끊어졌습니다.<br />새 방을 만들거나 코드로 다시 입장해 주세요.';
+        modalOnlineLobby.classList.remove('hidden');
+        startMatchBtn.classList.add('hidden');
+        setOnlineFeedback('상대방과 연결이 끊어졌습니다.', true);
+        gameOverlay.classList.remove('hidden');
+      }
+
+      function setupDataConnection(conn) {
+        if (!conn) return;
+        online.conn = conn;
+
+        conn.on('open', () => {
+          if (online.connectTimeoutId) {
+            clearTimeout(online.connectTimeoutId);
+            online.connectTimeoutId = null;
+          }
+          online.status = 'connected';
+          updateOnlineHudBadge();
+          applyOnlineRematchStart();
+        });
+
+        conn.on('data', (data) => {
+          if (!data || typeof data !== 'object') return;
+
+          if (data.t === 'rematch') {
+            applyOnlineRematchStart();
+            return;
+          }
+
+          if (online.role === 'host' && data.t === 'm') {
+            const clamped = clampMalletToHalf(data.x, data.y, false);
+            topMallet.targetX = clamped.x;
+            topMallet.targetY = clamped.y;
+            topMallet.x = clamped.x;
+            topMallet.y = clamped.y;
+            recordPointerSample(topMallet, clamped.x, clamped.y, performance.now());
+            return;
+          }
+
+          if (online.role === 'guest' && data.t === 's') {
+            if (Array.isArray(data.p) && data.p.length >= 4) {
+              const rx = TABLE_W - safeFinite(data.p[0], CENTER_X);
+              const ry = TABLE_H - safeFinite(data.p[1], CENTER_Y);
+              const rvx = -safeFinite(data.p[2], 0);
+              const rvy = -safeFinite(data.p[3], 0);
+              if (!online.netPuck.hasData || Math.hypot(rx - puck.x, ry - puck.y) > 155) {
+                puck.x = rx;
+                puck.y = ry;
+                puck.trail = [];
+              }
+              online.netPuck.x = rx;
+              online.netPuck.y = ry;
+              online.netPuck.vx = rvx;
+              online.netPuck.vy = rvy;
+              online.netPuck.hasData = true;
+            }
+
+            if (Array.isArray(data.h) && data.h.length >= 2) {
+              const hx = TABLE_W - safeFinite(data.h[0], CENTER_X);
+              const hy = TABLE_H - safeFinite(data.h[1], PLAY_BOTTOM - 96);
+              if (!online.netTopMallet.hasData) {
+                topMallet.x = hx;
+                topMallet.y = hy;
+              }
+              online.netTopMallet.x = hx;
+              online.netTopMallet.y = hy;
+              online.netTopMallet.hasData = true;
+            }
+
+            if (Array.isArray(data.sc) && data.sc.length >= 2) {
+              state.bottomScore = safeFinite(data.sc[0], state.bottomScore);
+              state.topScore = safeFinite(data.sc[1], state.topScore);
+              updateScoreboardUI();
+            }
+
+            if (data.st === 'COUNTDOWN' || data.st === 'PLAYING' || data.st === 'GOAL_PAUSE') {
+              if (state.phase === 'GAME_OVER') {
+                gameOverlay.classList.add('hidden');
+              }
+              state.phase = data.st;
+              if (data.st === 'COUNTDOWN') {
+                state.bannerText = '준비!';
+                state.bannerColor = '#22d3ee';
+                state.bannerAlpha = 1;
+              } else if (data.st === 'PLAYING') {
+                state.bannerAlpha = 0;
+              }
+            }
+            return;
+          }
+
+          if (online.role === 'guest' && data.t === 'e') {
+            const rx = TABLE_W - safeFinite(data.x, CENTER_X);
+            const ry = TABLE_H - safeFinite(data.y, CENTER_Y);
+
+            if (data.k === 'hit') {
+              const spd = safeFinite(data.v, 300);
+              sound.playMalletHit(spd);
+              const accent = data.c === 'top' ? '#fb7185' : '#22d3ee';
+              const sparkCount = Math.min(18, Math.floor(spd / 80) + 4);
+              spawnSparks(rx, ry, accent, sparkCount, Math.min(440, spd * 0.42));
+              if (spd > 560) {
+                shockwaves.push({
+                  x: rx,
+                  y: ry,
+                  r: 8,
+                  maxR: Math.min(92, 36 + spd * 0.04),
+                  alpha: 0.76,
+                  color: accent,
+                });
+              }
+              if (spd > 980) {
+                state.shakeTime = 0.09;
+                state.shakeIntensity = 4;
+              }
+            } else if (data.k === 'wall') {
+              const spd = safeFinite(data.v, 200);
+              sound.playWallBounce(spd);
+              if (spd > 260) {
+                spawnSparks(rx, ry, '#94a3b8', 5, 180);
+              }
+            } else if (data.k === 'goal') {
+              const guestScored = data.w === 'guest';
+              sound.playGoal(guestScored);
+              state.bannerText = guestScored ? '득점!' : '상대 득점!';
+              state.bannerColor = guestScored ? '#fb7185' : '#22d3ee';
+              state.bannerAlpha = 1;
+              state.shakeTime = 0.22;
+              state.shakeIntensity = 7;
+              puck.trail = [];
+              spawnSparks(rx, ry, guestScored ? '#22d3ee' : '#fb7185', 26, 460);
+            } else if (data.k === 'win') {
+              const guestWon = data.w === 'guest';
+              state.phase = 'GAME_OVER';
+              if (Array.isArray(data.sc) && data.sc.length >= 2) {
+                state.bottomScore = safeFinite(data.sc[0], state.bottomScore);
+                state.topScore = safeFinite(data.sc[1], state.topScore);
+                updateScoreboardUI();
+              }
+              sound.playMatchEnd(guestWon);
+              modalTag.textContent = `최종 스코어 상대 ${state.topScore} : ${state.bottomScore} 나`;
+              modalHeading.textContent = guestWon ? '온라인 승리!' : '온라인 패배';
+              modalHeading.className = 'modal-heading ' + (guestWon ? 'win' : 'lose');
+              modalText.innerHTML = guestWon
+                ? `먼저 <strong>${WINNING_SCORE}점</strong>을 달성해 온라인 대전에서 승리했습니다!`
+                : `상대가 먼저 <strong>${WINNING_SCORE}점</strong>을 획득했습니다.<br />다시 대결을 신청해 설욕해 보세요!`;
+              modalOnlineLobby.classList.add('hidden');
+              startMatchBtn.textContent = '다시 대결 신청';
+              startMatchBtn.classList.remove('hidden');
+              gameOverlay.classList.remove('hidden');
+            }
+          }
+        });
+
+        conn.on('close', handlePeerDisconnected);
+        conn.on('error', handlePeerDisconnected);
+      }
+
+      function createOnlineRoom() {
+        sound.unlock();
+        sound.playClick();
+
+        if (typeof window.Peer !== 'function') {
+          setOnlineFeedback('PeerJS 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.', true);
+          return;
+        }
+
+        const prevRetry = online.retryCount;
+        cleanupOnlineSession(false);
+        online.retryCount = prevRetry;
+        online.role = 'host';
+        online.status = 'creating';
+
+        createRoomBtn.disabled = true;
+        joinRoomBtn.disabled = true;
+        roomCodeInput.disabled = true;
+        cancelOnlineBtn.classList.remove('hidden');
+        setOnlineFeedback('방 코드를 생성하는 중...');
+        updateOnlineHudBadge();
+
+        const code = String(Math.floor(1000 + Math.random() * 9000));
+        let peer;
+        try {
+          peer = new window.Peer(PEER_ID_PREFIX + code, { debug: 0 });
+        } catch (err) {
+          cleanupOnlineSession(true);
+          setOnlineFeedback('방 생성 중 오류가 발생했습니다. 다시 시도해 주세요.', true);
+          return;
+        }
+
+        online.peer = peer;
+
+        peer.on('open', () => {
+          online.status = 'waiting';
+          online.roomCode = code;
+          online.retryCount = 0;
+          roomCodeText.textContent = code;
+          createdRoomPanel.classList.remove('hidden');
+          setOnlineFeedback('상대방 입장을 기다리는 중...');
+          updateOnlineHudBadge();
+        });
+
+        peer.on('connection', (incomingConn) => {
+          if (online.conn && online.conn.open) {
+            try {
+              incomingConn.close();
+            } catch (err) {}
+            return;
+          }
+          setupDataConnection(incomingConn);
+        });
+
+        peer.on('error', (err) => {
+          if (err && err.type === 'unavailable-id' && online.retryCount < 6) {
+            online.retryCount += 1;
+            createOnlineRoom();
+            return;
+          }
+          cleanupOnlineSession(true);
+          setOnlineFeedback('서버 연결에 실패했습니다. 잠시 후 다시 시도해 주세요.', true);
+        });
+      }
+
+      function joinOnlineRoom() {
+        sound.unlock();
+        sound.playClick();
+
+        if (typeof window.Peer !== 'function') {
+          setOnlineFeedback('PeerJS 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.', true);
+          return;
+        }
+
+        const rawCode = (roomCodeInput.value || '').replace(/\D/g, '').slice(0, 4);
+        roomCodeInput.value = rawCode;
+        if (rawCode.length !== 4) {
+          setOnlineFeedback('4자리 숫자 방 코드를 입력해 주세요.', true);
+          roomCodeInput.focus();
+          return;
+        }
+
+        cleanupOnlineSession(false);
+        online.role = 'guest';
+        online.roomCode = rawCode;
+        online.status = 'joining';
+
+        createRoomBtn.disabled = true;
+        joinRoomBtn.disabled = true;
+        roomCodeInput.disabled = true;
+        cancelOnlineBtn.classList.remove('hidden');
+        setOnlineFeedback(`방(${rawCode})에 연결하는 중...`);
+        updateOnlineHudBadge();
+
+        online.connectTimeoutId = setTimeout(() => {
+          if (online.status !== 'connected') {
+            cleanupOnlineSession(true);
+            setOnlineFeedback('방을 찾을 수 없거나 응답이 없습니다. 코드를 확인해 주세요.', true);
+          }
+        }, 10000);
+
+        let peer;
+        try {
+          peer = new window.Peer({ debug: 0 });
+        } catch (err) {
+          cleanupOnlineSession(true);
+          setOnlineFeedback('네트워크 초기화에 실패했습니다. 다시 시도해 주세요.', true);
+          return;
+        }
+
+        online.peer = peer;
+
+        peer.on('open', () => {
+          let conn;
+          try {
+            conn = peer.connect(PEER_ID_PREFIX + rawCode, { reliable: false });
+          } catch (err) {
+            conn = peer.connect(PEER_ID_PREFIX + rawCode);
+          }
+          setupDataConnection(conn);
+        });
+
+        peer.on('error', (err) => {
+          cleanupOnlineSession(true);
+          if (err && err.type === 'peer-unavailable') {
+            setOnlineFeedback('방을 찾을 수 없습니다. 코드를 확인해 주세요.', true);
+          } else {
+            setOnlineFeedback('연결에 실패했습니다. 네트워크 상태를 확인해 주세요.', true);
+          }
+        });
+      }
+
       function setDifficulty(diffKey) {
         if (!DIFFICULTY_PRESETS[diffKey]) return;
         state.difficulty = diffKey;
@@ -2009,21 +2880,32 @@
       }
 
       function setGameMode(modeKey) {
-        if (modeKey !== '1p' && modeKey !== '2p') return;
+        if (modeKey !== '1p' && modeKey !== '2p' && modeKey !== 'online') return;
+        const prevMode = state.mode;
         state.mode = modeKey;
+        const is1P = modeKey === '1p';
         const is2P = modeKey === '2p';
+        const isOnline = modeKey === 'online';
+
+        if (prevMode === 'online' && !isOnline) {
+          cleanupOnlineSession(true);
+        }
 
         allModeBtns.forEach((btn) => {
           btn.classList.toggle('active', btn.dataset.mode === modeKey);
         });
 
-        hudDiffBar.classList.toggle('hidden', is2P);
+        hudDiffBar.classList.toggle('hidden', !is1P);
         hud2pGuide.classList.toggle('hidden', !is2P);
-        modalDiffBox.classList.toggle('hidden', is2P);
-        modal2pGuide.classList.toggle('hidden', !is2P);
+        hudOnlineBar.classList.toggle('hidden', !isOnline);
 
-        topLabelEl.textContent = is2P ? 'P2' : 'AI';
+        modalDiffBox.classList.toggle('hidden', !is1P);
+        modal2pGuide.classList.toggle('hidden', !is2P);
+        modalOnlineLobby.classList.toggle('hidden', !isOnline);
+
+        topLabelEl.textContent = isOnline ? '상대' : is2P ? 'P2' : 'AI';
         bottomLabelEl.textContent = is2P ? 'P1' : '나';
+        updateOnlineHudBadge();
 
         state.bottomScore = 0;
         state.topScore = 0;
@@ -2037,14 +2919,24 @@
         const dpr = Math.min(2, Math.max(1, safeFinite(window.devicePixelRatio, 1)));
         buildTableBackground(dpr);
 
+        if (isOnline) {
+          state.phase = 'MENU';
+          modalTag.textContent = 'PeerJS 1:1 온라인 대전';
+          modalHeading.textContent = '에어 하키 온라인';
+          modalHeading.className = 'modal-heading';
+          modalText.innerHTML = '4자리 방 코드를 만들거나 친구의 코드를 입력해<br />실시간 <strong>1:1 온라인 대전</strong>을 즐기세요!';
+          startMatchBtn.classList.add('hidden');
+          gameOverlay.classList.remove('hidden');
+          return;
+        }
+
+        startMatchBtn.classList.remove('hidden');
         if (state.phase === 'MENU' || state.phase === 'GAME_OVER') {
           modalTag.textContent = is2P ? '2인용 로컬 멀티터치 대전' : '1인용 아케이드 대전';
           modalHeading.textContent = '에어 하키';
           modalHeading.className = 'modal-heading';
-          modalText.innerHTML = is2P
-            ? '골문으로 퍽을 쳐 넣으세요.<br />먼저 <strong>7점</strong>을 내면 승리합니다!'
-            : '골문으로 퍽을 쳐 넣으세요.<br />먼저 <strong>7점</strong>을 내면 승리합니다!';
-          startMatchBtn.textContent = '게임 시작';
+          modalText.innerHTML = '골문으로 퍽을 쳐 넣으세요.<br />먼저 <strong>7점</strong>을 내면 승리합니다!';
+          startMatchBtn.textContent = is2P ? '2인용 시작' : '게임 시작';
         } else {
           state.phase = 'COUNTDOWN';
           state.countdownTimer = 0.65;
@@ -2055,6 +2947,16 @@
       }
 
       function startNewMatch() {
+        if (state.mode === 'online') {
+          if (online.status === 'connected' && online.conn && online.conn.open) {
+            try {
+              online.conn.send({ t: 'rematch' });
+            } catch (err) {}
+            applyOnlineRematchStart();
+          }
+          return;
+        }
+
         sound.unlock();
         sound.playClick();
         state.bottomScore = 0;
@@ -2359,7 +3261,7 @@
 
         const raw = rawClientToTableCoords(e.clientX, e.clientY);
 
-        if (state.mode === '1p') {
+        if (state.mode === '1p' || state.mode === 'online') {
           if (bottomMallet.pointerId === null) {
             bottomMallet.pointerId = e.pointerId;
             try {
@@ -2406,7 +3308,7 @@
         }
 
         if (
-          state.mode === '1p' &&
+          (state.mode === '1p' || state.mode === 'online') &&
           e.pointerType === 'mouse' &&
           bottomMallet.pointerId === null
         ) {
@@ -2428,7 +3330,7 @@
             for (let i = 0; i < e.changedTouches.length; i++) {
               const t = e.changedTouches[i];
               const raw = rawClientToTableCoords(t.clientX, t.clientY);
-              if (state.mode === '1p' || raw.y >= CENTER_Y) {
+              if (state.mode === '1p' || state.mode === 'online' || raw.y >= CENTER_Y) {
                 if (bottomMallet.pointerId === null) {
                   bottomMallet.pointerId = t.identifier;
                   moveMalletDirect(bottomMallet, true, t.clientX, t.clientY, e.timeStamp, true);
@@ -2515,11 +3417,53 @@
       });
 
       restartBtn.addEventListener('click', () => {
+        if (state.mode === 'online') {
+          sound.unlock();
+          sound.playClick();
+          cleanupOnlineSession(true);
+          setGameMode('online');
+          setOnlineFeedback('방 코드를 만들거나 입력해 대전을 시작하세요.');
+          return;
+        }
         startNewMatch();
       });
 
       startMatchBtn.addEventListener('click', () => {
         startNewMatch();
+      });
+
+      createRoomBtn.addEventListener('click', createOnlineRoom);
+      joinRoomBtn.addEventListener('click', joinOnlineRoom);
+
+      roomCodeInput.addEventListener('input', () => {
+        roomCodeInput.value = roomCodeInput.value.replace(/\D/g, '').slice(0, 4);
+      });
+
+      roomCodeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          joinOnlineRoom();
+        }
+      });
+
+      copyCodeBtn.addEventListener('click', () => {
+        if (!online.roomCode) return;
+        sound.playClick();
+        copyTextToClipboard(online.roomCode, copyCodeBtn, '코드 복사');
+      });
+
+      copyLinkBtn.addEventListener('click', () => {
+        if (!online.roomCode) return;
+        sound.playClick();
+        const url = new URL(window.location.href);
+        url.searchParams.set('room', online.roomCode);
+        copyTextToClipboard(url.toString(), copyLinkBtn, '초대 링크 복사');
+      });
+
+      cancelOnlineBtn.addEventListener('click', () => {
+        sound.playClick();
+        cleanupOnlineSession(true);
+        setOnlineFeedback('연결이 취소되었습니다. 다시 방을 만들거나 입장해 주세요.');
       });
 
       window.addEventListener('resize', resizeCanvas);
@@ -2534,6 +3478,16 @@
         setGameMode('1p');
         updateScoreboardUI();
         resetPositionsForServe('CENTER');
+
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const inviteRoom = (params.get('room') || '').replace(/\D/g, '').slice(0, 4);
+          if (inviteRoom.length === 4) {
+            setGameMode('online');
+            roomCodeInput.value = inviteRoom;
+            setOnlineFeedback(`초대 코드(${inviteRoom})가 입력되었습니다. 입장하기를 눌러 주세요.`);
+          }
+        } catch (err) {}
 
         try {
           if (typeof ResizeObserver !== 'undefined' && stageArea) {
