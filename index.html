@@ -12,11 +12,11 @@
   <title>에어 하키 - 1인용 아케이드 웹앱</title>
   <style>
     /* ==========================================================================
-       1. 전역 레이아웃 및 모바일 Safari 대응 (100dvh, Safe Area, 스크롤 방지)
+       1. 전역 레이아웃 및 iPad / 모바일 Safari 대응 (100dvh, Safe Area, 스크롤 차단)
        ========================================================================== */
     :root {
       --bg-deep: #090e1a;
-      --bg-panel: rgba(15, 23, 42, 0.9);
+      --bg-panel: rgba(15, 23, 42, 0.92);
       --border-subtle: rgba(148, 163, 184, 0.24);
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
@@ -30,6 +30,7 @@
       margin: 0;
       padding: 0;
       -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
       -webkit-user-select: none;
       user-select: none;
     }
@@ -42,6 +43,9 @@
       background: radial-gradient(circle at 50% 20%, #172542 0%, #090e1a 78%);
       color: var(--text-main);
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
       touch-action: none;
       overscroll-behavior: none;
     }
@@ -61,7 +65,7 @@
     }
 
     /* ==========================================================================
-       2. 상단 HUD 바 (타이틀, 7점 선승 배지, 스코어보드, 난이도, 효과음, 재시작)
+       2. 상단 HUD 바 (타이틀, 7점 선승 배지, 실시간 점수판, 난이도, 효과음, 재시작)
        ========================================================================== */
     .top-hud {
       width: 100%;
@@ -173,7 +177,7 @@
       font-family: inherit;
       font-size: 0.74rem;
       font-weight: 700;
-      padding: 5px 9px;
+      padding: 6px 10px;
       border-radius: 9px;
       cursor: pointer;
       transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease;
@@ -223,7 +227,7 @@
       font-family: inherit;
       font-size: 0.76rem;
       font-weight: 700;
-      padding: 4px 8px;
+      padding: 5px 8px;
       border-radius: 7px;
       cursor: pointer;
       transition: all 0.16s ease;
@@ -241,7 +245,7 @@
     }
 
     /* ==========================================================================
-       3. 게임 캔버스 스테이지 & 시작/종료 모달 오버레이
+       3. 게임 캔버스 스테이지 & 시작 / 게임 오버 모달 오버레이
        ========================================================================== */
     .stage-area {
       position: relative;
@@ -270,8 +274,12 @@
       display: block;
       width: 100%;
       height: 100%;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
       touch-action: none;
       cursor: none;
+      will-change: transform;
     }
 
     .overlay-mask {
@@ -361,7 +369,7 @@
     }
 
     .modal-diff-btn {
-      padding: 8px 4px;
+      padding: 9px 4px;
       border-radius: 10px;
       border: 1px solid rgba(148, 163, 184, 0.25);
       background: rgba(15, 23, 42, 0.85);
@@ -455,7 +463,7 @@
       </div>
     </header>
 
-    <!-- 중앙 에어 하키 테이블 -->
+    <!-- 중앙 에어 하키 테이블 스테이지 -->
     <main id="stageArea" class="stage-area">
       <div id="tableShell" class="table-shell">
         <canvas id="airHockeyCanvas"></canvas>
@@ -555,7 +563,7 @@
       'use strict';
 
       /* ------------------------------------------------------------------------
-         2. 숫자/반지름 방어 헬퍼 (0 또는 NaN으로 인한 런타임 오류 원천 차단)
+         2. 숫자 및 그라데이션 반지름 안전 가드 (0x0 / NaN 런타임 오류 원천 차단)
          ------------------------------------------------------------------------ */
       function safeFinite(value, fallback = 0) {
         return Number.isFinite(value) ? value : fallback;
@@ -596,7 +604,7 @@
               this.ctx.resume().catch(() => {});
             }
           } catch (err) {
-            // 오디오 제한 환경에서도 게임 진행에 영향 없도록 무시
+            // 오디오 제한 환경에서도 게임 진행에 영향이 없도록 안전 무시
           }
         }
 
@@ -738,6 +746,8 @@
       /* ------------------------------------------------------------------------
          4. DOM 요소 및 게임 상태 초기화
          ------------------------------------------------------------------------ */
+      const sound = new SoundSynthesizer();
+
       const canvas = document.getElementById('airHockeyCanvas');
       const ctx = canvas.getContext('2d');
       const stageArea = document.getElementById('stageArea');
@@ -753,15 +763,22 @@
       const modalHeading = document.getElementById('modalHeading');
       const modalText = document.getElementById('modalText');
       const startMatchBtn = document.getElementById('startMatchBtn');
-      const allDiffBtns = document.querySelectorAll('[data-diff]');
-
-      const sound = new SoundSynthesizer();
+      const allDiffBtns = document.querySelectorAll('.diff-btn, .modal-diff-btn');
 
       /* 테이블 배경 사전 렌더링용 오프스크린 캔버스 */
       const bgCanvas = document.createElement('canvas');
       bgCanvas.width = TABLE_W;
       bgCanvas.height = TABLE_H;
       const bgCtx = bgCanvas.getContext('2d');
+      let cachedBgDpr = 0;
+
+      /* pointermove 시 getBoundingClientRect() 호출 방지를 위한 캔버스 좌표 캐시 */
+      const cachedCanvasRect = {
+        left: 0,
+        top: 0,
+        width: TABLE_W,
+        height: TABLE_H,
+      };
 
       const state = {
         phase: 'MENU', // 'MENU' | 'COUNTDOWN' | 'PLAYING' | 'GOAL_PAUSE' | 'GAME_OVER'
@@ -791,10 +808,13 @@
       const playerMallet = {
         x: CENTER_X,
         y: PLAY_BOTTOM - 96,
+        frameStartX: CENTER_X,
+        frameStartY: PLAY_BOTTOM - 96,
         prevX: CENTER_X,
         prevY: PLAY_BOTTOM - 96,
         targetX: CENTER_X,
         targetY: PLAY_BOTTOM - 96,
+        sampleHistory: [],
         vx: 0,
         vy: 0,
         r: MALLET_R,
@@ -820,9 +840,63 @@
       const shockwaves = [];
 
       /* ------------------------------------------------------------------------
-         5. 테이블 그래픽 배경 구축 및 반응형 캔버스 사이징
+         5. 오프스크린 테이블 배경 사전 렌더링 및 반응형 캔버스 사이징
          ------------------------------------------------------------------------ */
-      function buildTableBackground() {
+      function updateCachedCanvasRect() {
+        try {
+          const rect = canvas.getBoundingClientRect();
+          const w = safeFinite(rect.width, 0);
+          const h = safeFinite(rect.height, 0);
+          cachedCanvasRect.left = safeFinite(rect.left, 0);
+          cachedCanvasRect.top = safeFinite(rect.top, 0);
+          cachedCanvasRect.width = w > 0 ? w : TABLE_W;
+          cachedCanvasRect.height = h > 0 ? h : TABLE_H;
+        } catch (err) {
+          cachedCanvasRect.left = 0;
+          cachedCanvasRect.top = 0;
+          cachedCanvasRect.width = TABLE_W;
+          cachedCanvasRect.height = TABLE_H;
+        }
+      }
+
+      function traceRinkPath(targetCtx) {
+        targetCtx.beginPath();
+        targetCtx.moveTo(PLAY_LEFT + CORNER_R, PLAY_TOP);
+        targetCtx.lineTo(PLAY_RIGHT - CORNER_R, PLAY_TOP);
+        targetCtx.arcTo(PLAY_RIGHT, PLAY_TOP, PLAY_RIGHT, PLAY_TOP + CORNER_R, CORNER_R);
+        targetCtx.lineTo(PLAY_RIGHT, PLAY_BOTTOM - CORNER_R);
+        targetCtx.arcTo(PLAY_RIGHT, PLAY_BOTTOM, PLAY_RIGHT - CORNER_R, PLAY_BOTTOM, CORNER_R);
+        targetCtx.lineTo(PLAY_LEFT + CORNER_R, PLAY_BOTTOM);
+        targetCtx.arcTo(PLAY_LEFT, PLAY_BOTTOM, PLAY_LEFT, PLAY_BOTTOM - CORNER_R, CORNER_R);
+        targetCtx.lineTo(PLAY_LEFT, PLAY_TOP + CORNER_R);
+        targetCtx.arcTo(PLAY_LEFT, PLAY_TOP, PLAY_LEFT + CORNER_R, PLAY_TOP, CORNER_R);
+        targetCtx.closePath();
+      }
+
+      function buildTableBackground(dpr = 1) {
+        const safeDpr = Math.min(2, Math.max(1, safeFinite(dpr, 1)));
+        const targetW = Math.max(TABLE_W, Math.round(TABLE_W * safeDpr));
+        const targetH = Math.max(TABLE_H, Math.round(TABLE_H * safeDpr));
+
+        if (
+          cachedBgDpr === safeDpr &&
+          bgCanvas.width === targetW &&
+          bgCanvas.height === targetH
+        ) {
+          return;
+        }
+
+        cachedBgDpr = safeDpr;
+        bgCanvas.width = targetW;
+        bgCanvas.height = targetH;
+
+        // 0x0 캔버스 그리기 방지 가드
+        if (bgCanvas.width <= 0 || bgCanvas.height <= 0 || !bgCtx) {
+          return;
+        }
+
+        bgCtx.save();
+        bgCtx.setTransform(safeDpr, 0, 0, safeDpr, 0, 0);
         bgCtx.clearRect(0, 0, TABLE_W, TABLE_H);
 
         // 1) 외곽 메탈릭 프레임
@@ -833,26 +907,12 @@
         bgCtx.fillStyle = outerGrad;
         bgCtx.fillRect(0, 0, TABLE_W, TABLE_H);
 
-        // 2) 플레이 링크 둥근 사각형 클리핑 경로 생성
-        function traceRinkPath(c) {
-          c.beginPath();
-          c.moveTo(PLAY_LEFT + CORNER_R, PLAY_TOP);
-          c.lineTo(PLAY_RIGHT - CORNER_R, PLAY_TOP);
-          c.arcTo(PLAY_RIGHT, PLAY_TOP, PLAY_RIGHT, PLAY_TOP + CORNER_R, CORNER_R);
-          c.lineTo(PLAY_RIGHT, PLAY_BOTTOM - CORNER_R);
-          c.arcTo(PLAY_RIGHT, PLAY_BOTTOM, PLAY_RIGHT - CORNER_R, PLAY_BOTTOM, CORNER_R);
-          c.lineTo(PLAY_LEFT + CORNER_R, PLAY_BOTTOM);
-          c.arcTo(PLAY_LEFT, PLAY_BOTTOM, PLAY_LEFT, PLAY_BOTTOM - CORNER_R, CORNER_R);
-          c.lineTo(PLAY_LEFT, PLAY_TOP + CORNER_R);
-          c.arcTo(PLAY_LEFT, PLAY_TOP, PLAY_LEFT + CORNER_R, PLAY_TOP, CORNER_R);
-          c.closePath();
-        }
-
+        // 2) 플레이 링크 둥근 사각형 클리핑 및 표면 그리기
         bgCtx.save();
         traceRinkPath(bgCtx);
         bgCtx.clip();
 
-        // 3) 밝은 아이스 링크 표면
+        // 밝은 아이스 링크 표면
         const surfaceGrad = bgCtx.createLinearGradient(0, PLAY_TOP, 0, PLAY_BOTTOM);
         surfaceGrad.addColorStop(0, '#eef5fc');
         surfaceGrad.addColorStop(0.5, '#f8fbff');
@@ -860,7 +920,7 @@
         bgCtx.fillStyle = surfaceGrad;
         bgCtx.fillRect(PLAY_LEFT, PLAY_TOP, PLAY_RIGHT - PLAY_LEFT, PLAY_BOTTOM - PLAY_TOP);
 
-        // 4) 미세 공기 분출 구멍 패턴
+        // 미세 공기 분출 구멍 패턴
         bgCtx.fillStyle = 'rgba(148, 163, 184, 0.24)';
         for (let y = PLAY_TOP + 22; y < PLAY_BOTTOM - 16; y += 24) {
           for (let x = PLAY_LEFT + 22; x < PLAY_RIGHT - 16; x += 24) {
@@ -870,7 +930,7 @@
           }
         }
 
-        // 5) 중앙 하프라인 및 센터 서클
+        // 중앙 하프라인 및 센터 서클
         bgCtx.strokeStyle = 'rgba(225, 29, 72, 0.34)';
         bgCtx.lineWidth = 3;
         bgCtx.beginPath();
@@ -889,7 +949,7 @@
         bgCtx.arc(CENTER_X, CENTER_Y, 7, 0, Math.PI * 2);
         bgCtx.fill();
 
-        // 6) 상·하단 골 크리즈(반원 수비 구역 라인)
+        // 상·하단 골 크리즈(반원 수비 구역 라인)
         bgCtx.strokeStyle = 'rgba(14, 165, 233, 0.36)';
         bgCtx.lineWidth = 2.5;
         bgCtx.beginPath();
@@ -897,13 +957,14 @@
         bgCtx.stroke();
 
         bgCtx.strokeStyle = 'rgba(225, 29, 72, 0.36)';
+        bgCtx.lineWidth = 2.5;
         bgCtx.beginPath();
         bgCtx.arc(CENTER_X, PLAY_BOTTOM, GOAL_W * 0.62, 1.08 * Math.PI, 1.92 * Math.PI);
         bgCtx.stroke();
 
         bgCtx.restore();
 
-        // 7) 링크 외곽 쿠션 테두리
+        // 3) 링크 외곽 쿠션 테두리
         bgCtx.save();
         traceRinkPath(bgCtx);
         bgCtx.strokeStyle = '#475569';
@@ -911,8 +972,7 @@
         bgCtx.stroke();
         bgCtx.restore();
 
-        // 8) 상단(AI) 및 하단(플레이어) 골 슬롯(틈) 렌더링
-        // 상단 AI 골 슬롯
+        // 4) 상단(AI) 및 하단(플레이어) 골 슬롯(틈) 렌더링
         bgCtx.fillStyle = '#020617';
         bgCtx.fillRect(GOAL_LEFT, 0, GOAL_W, PLAY_TOP + 4);
         const topGoalGlow = bgCtx.createLinearGradient(0, 0, 0, PLAY_TOP + 12);
@@ -921,7 +981,6 @@
         bgCtx.fillStyle = topGoalGlow;
         bgCtx.fillRect(GOAL_LEFT, 0, GOAL_W, PLAY_TOP + 12);
 
-        // 하단 플레이어 골 슬롯
         bgCtx.fillStyle = '#020617';
         bgCtx.fillRect(GOAL_LEFT, PLAY_BOTTOM - 4, GOAL_W, WALL_PAD + 4);
         const botGoalGlow = bgCtx.createLinearGradient(0, TABLE_H, 0, PLAY_BOTTOM - 12);
@@ -930,7 +989,7 @@
         bgCtx.fillStyle = botGoalGlow;
         bgCtx.fillRect(GOAL_LEFT, PLAY_BOTTOM - 12, GOAL_W, WALL_PAD + 12);
 
-        // 9) 골대 포스트 범퍼 핀 4개
+        // 5) 골대 포스트 범퍼 핀 4개
         const posts = [
           { x: GOAL_LEFT, y: PLAY_TOP, c: '#38bdf8' },
           { x: GOAL_RIGHT, y: PLAY_TOP, c: '#38bdf8' },
@@ -948,12 +1007,25 @@
           bgCtx.arc(p.x, p.y, GOAL_POST_R - 1.5, 0, Math.PI * 2);
           bgCtx.fill();
         });
+
+        bgCtx.restore();
       }
 
       function resizeStage() {
-        const rect = stageArea.getBoundingClientRect();
-        const availW = Math.max(180, safeFinite(rect.width, 320));
-        const availH = Math.max(300, safeFinite(rect.height, 540));
+        let rawW = 0;
+        let rawH = 0;
+        try {
+          const rect = stageArea.getBoundingClientRect();
+          rawW = safeFinite(rect.width, 0);
+          rawH = safeFinite(rect.height, 0);
+        } catch (err) {
+          rawW = 0;
+          rawH = 0;
+        }
+
+        // 초기 iframe 마운트 시 컨테이너 크기가 0이면 기본 규격(460x790)으로 폴백
+        const availW = rawW > 20 ? rawW : TABLE_W;
+        const availH = rawH > 20 ? rawH : TABLE_H;
         const aspect = TABLE_W / TABLE_H;
 
         let cssW = availW;
@@ -965,17 +1037,20 @@
 
         const finalCssW = Math.max(160, Math.floor(cssW));
         const finalCssH = Math.max(275, Math.floor(cssH));
-        const dpr = Math.min(2.5, Math.max(1, safeFinite(window.devicePixelRatio, 1)));
+        const dpr = Math.min(2, Math.max(1, safeFinite(window.devicePixelRatio, 1)));
 
         tableShell.style.width = finalCssW + 'px';
         tableShell.style.height = finalCssH + 'px';
 
         canvas.width = Math.max(1, Math.round(finalCssW * dpr));
         canvas.height = Math.max(1, Math.round(finalCssH * dpr));
+
+        buildTableBackground(dpr);
+        updateCachedCanvasRect();
       }
 
       /* ------------------------------------------------------------------------
-         6. 플레이어 포인터/터치/마우스 입력 처리
+         6. 플레이어 말렛 1:1 무지연 포인터/터치 입력 처리 (iPad Safari 최적화)
          ------------------------------------------------------------------------ */
       function clampMalletToHalf(x, y, isPlayer) {
         const r = MALLET_R;
@@ -985,9 +1060,12 @@
         const maxY = isPlayer ? PLAY_BOTTOM - r : CENTER_Y - r;
 
         let cx = Math.max(minX, Math.min(maxX, safeFinite(x, CENTER_X)));
-        let cy = Math.max(minY, Math.min(maxY, safeFinite(y, isPlayer ? PLAY_BOTTOM - 96 : PLAY_TOP + 96)));
+        let cy = Math.max(
+          minY,
+          Math.min(maxY, safeFinite(y, isPlayer ? PLAY_BOTTOM - 96 : PLAY_TOP + 96))
+        );
 
-        // 둥근 모서리 내측 클램핑
+        // 둥근 모서리 내측 스무스 클램핑
         const maxCornerDist = CORNER_R - r;
         if (maxCornerDist > 0) {
           const cornerChecks = isPlayer
@@ -1033,35 +1111,79 @@
       }
 
       function clientToTableCoords(clientX, clientY) {
-        const rect = canvas.getBoundingClientRect();
-        const w = Math.max(1, safeFinite(rect.width, TABLE_W));
-        const h = Math.max(1, safeFinite(rect.height, TABLE_H));
-        const tx = ((safeFinite(clientX, 0) - rect.left) / w) * TABLE_W;
-        const ty = ((safeFinite(clientY, 0) - rect.top) / h) * TABLE_H;
+        const rectW = cachedCanvasRect.width > 0 ? cachedCanvasRect.width : TABLE_W;
+        const rectH = cachedCanvasRect.height > 0 ? cachedCanvasRect.height : TABLE_H;
+        const tx = ((safeFinite(clientX, 0) - cachedCanvasRect.left) / rectW) * TABLE_W;
+        const ty = ((safeFinite(clientY, 0) - cachedCanvasRect.top) / rectH) * TABLE_H;
         return clampMalletToHalf(tx, ty, true);
       }
 
-      function updatePlayerTargetFromClient(clientX, clientY) {
+      function recordPointerSample(x, y, timeMs) {
+        const now = safeFinite(timeMs, performance.now());
+        const history = playerMallet.sampleHistory;
+        history.push({ x, y, t: now });
+        // 최근 ~35ms 롤링 윈도우만 유지해 스매시 속도 벡터 정밀 계산
+        while (history.length > 2 && now - history[0].t > 36) {
+          history.shift();
+        }
+        if (history.length > 20) {
+          history.shift();
+        }
+      }
+
+      function movePlayerDirect(clientX, clientY, timeMs, resetHistory = false) {
         if (state.phase !== 'PLAYING' && state.phase !== 'COUNTDOWN') return;
         const pos = clientToTableCoords(clientX, clientY);
         playerMallet.targetX = pos.x;
         playerMallet.targetY = pos.y;
+        playerMallet.x = pos.x;
+        playerMallet.y = pos.y;
+
+        if (resetHistory) {
+          playerMallet.sampleHistory.length = 0;
+        }
+        recordPointerSample(pos.x, pos.y, timeMs);
       }
 
       canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
         sound.unlock();
+        updateCachedCanvasRect();
+
         if (playerMallet.activePointerId === null) {
           playerMallet.activePointerId = e.pointerId;
           try {
-            canvas.setPointerCapture(e.pointerId);
+            if (typeof canvas.setPointerCapture === 'function') {
+              canvas.setPointerCapture(e.pointerId);
+            }
           } catch (err) {}
-          updatePlayerTargetFromClient(e.clientX, e.clientY);
+          movePlayerDirect(e.clientX, e.clientY, e.timeStamp, true);
         }
       });
 
       canvas.addEventListener('pointermove', (e) => {
         if (playerMallet.activePointerId === e.pointerId || e.pointerType === 'mouse') {
-          updatePlayerTargetFromClient(e.clientX, e.clientY);
+          e.preventDefault();
+          let usedCoalesced = false;
+
+          try {
+            if (typeof e.getCoalescedEvents === 'function') {
+              const coalesced = e.getCoalescedEvents();
+              if (coalesced && coalesced.length > 0) {
+                usedCoalesced = true;
+                for (let i = 0; i < coalesced.length; i++) {
+                  const ev = coalesced[i];
+                  movePlayerDirect(ev.clientX, ev.clientY, ev.timeStamp || e.timeStamp, false);
+                }
+              }
+            }
+          } catch (err) {
+            usedCoalesced = false;
+          }
+
+          if (!usedCoalesced) {
+            movePlayerDirect(e.clientX, e.clientY, e.timeStamp, false);
+          }
         }
       });
 
@@ -1069,7 +1191,9 @@
         if (playerMallet.activePointerId === e.pointerId) {
           playerMallet.activePointerId = null;
           try {
-            canvas.releasePointerCapture(e.pointerId);
+            if (typeof canvas.releasePointerCapture === 'function') {
+              canvas.releasePointerCapture(e.pointerId);
+            }
           } catch (err) {}
         }
       }
@@ -1077,14 +1201,15 @@
       canvas.addEventListener('pointerup', releasePointer);
       canvas.addEventListener('pointercancel', releasePointer);
 
-      // Safari 구버전 터치 폴백
+      // iPad Safari 기본 제스처·돋보기 지연 차단 및 구버전 WebView 폴백
       canvas.addEventListener(
         'touchstart',
         (e) => {
           e.preventDefault();
           sound.unlock();
-          if (e.touches && e.touches.length > 0) {
-            updatePlayerTargetFromClient(e.touches[0].clientX, e.touches[0].clientY);
+          if (!window.PointerEvent && e.touches && e.touches.length > 0) {
+            updateCachedCanvasRect();
+            movePlayerDirect(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp, true);
           }
         },
         { passive: false }
@@ -1094,8 +1219,8 @@
         'touchmove',
         (e) => {
           e.preventDefault();
-          if (e.touches && e.touches.length > 0) {
-            updatePlayerTargetFromClient(e.touches[0].clientX, e.touches[0].clientY);
+          if (!window.PointerEvent && e.touches && e.touches.length > 0) {
+            movePlayerDirect(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp, false);
           }
         },
         { passive: false }
@@ -1139,7 +1264,7 @@
         const isBehindOrBeside = puck.y < aiMallet.y + aiMallet.r * 0.65;
 
         if (isBehindOrBeside) {
-          // 퍽이 AI 말렛보다 뒤쪽(작은 y) 또는 옆선에 있을 때 자책골 위험 방지
+          // 퍽이 AI 말렛보다 뒤쪽(작은 y)이나 옆선에 있으면 자책골 방지를 위해 우회/안전 클리어 실행
           if (puck.y < topWallZoneY) {
             // [상태 3: BACKWALL_CLEAR] 상단 뒷벽 근처의 퍽을 측면 벽 & 전방(+y) 대각선으로 안전하게 클리어
             aiMallet.mode = 'BACKWALL_CLEAR';
@@ -1152,20 +1277,18 @@
               : aiMallet.x <= puck.x - aiMallet.r * 0.5;
 
             if (!alreadyOnInnerSide) {
-              // 먼저 중앙(골대) 쪽 측면 및 상단 레일 라인으로 이동해 퍽 안쪽 자리를 잡음
               aiMallet.desiredX = innerSafeX;
               aiMallet.desiredY = minSafeY;
             } else {
-              // 자리를 잡은 뒤 바깥쪽 측면 벽과 전방(+y) 대각선 방향으로 쓸어냄
               aiMallet.desiredX = isLeft
                 ? Math.max(PLAY_LEFT + aiMallet.r, puck.x - 14)
                 : Math.min(PLAY_RIGHT - aiMallet.r, puck.x + 14);
               aiMallet.desiredY = Math.min(CENTER_Y - aiMallet.r, puck.y + aiMallet.r * 1.55);
             }
           } else {
-            // [상태 2: CIRCLE_AROUND] 측면으로 크게 우회하여 퍽의 위쪽(더 작은 y)으로 돌아감
+            // [상태 2: CIRCLE_AROUND] 측면으로 크게 우회해 퍽의 위쪽(y < puck.y)으로 먼저 돌아감
             aiMallet.mode = 'CIRCLE_AROUND';
-            const lateralClearance = aiMallet.r + puck.r + 18;
+            const lateralClearance = aiMallet.r + puck.r + 20;
             if (puck.x < CENTER_X) {
               const outsideX = puck.x - lateralClearance;
               aiMallet.desiredX =
@@ -1175,10 +1298,10 @@
               aiMallet.desiredX =
                 outsideX <= PLAY_RIGHT - aiMallet.r - 8 ? outsideX : puck.x - lateralClearance;
             }
-            aiMallet.desiredY = Math.max(minSafeY, puck.y - (aiMallet.r + puck.r + 12));
+            aiMallet.desiredY = Math.max(minSafeY, puck.y - (aiMallet.r + puck.r + 14));
           }
         } else if (!inAiHalf) {
-          // [상태 1: DEFEND] 퍽이 플레이어 진영에 있을 때 골문 앞 크리즈로 복귀해 수비
+          // [상태 1: DEFEND] 퍽이 플레이어 진영에 있을 때 상단 골문 앞 크리즈로 복귀해 수비
           aiMallet.mode = 'DEFEND';
           aiMallet.decisionTimer -= dt;
           if (aiMallet.decisionTimer <= 0) {
@@ -1191,7 +1314,7 @@
           aiMallet.desiredX = CENTER_X + normOffset * halfCrease + aiMallet.aimOffset * 0.3;
           aiMallet.desiredY = PLAY_TOP + 68 + Math.abs(normOffset) * 14;
         } else if (puck.y < topWallZoneY && Math.abs(puck.vy) < 220) {
-          // [상태 3: BACKWALL_CLEAR] AI가 퍽 위에 있더라도 퍽이 상단 뒷벽에 느리게 붙어 있을 때 대각선 클리어
+          // [상태 3: BACKWALL_CLEAR] AI가 퍽 위에 있더라도 상단 뒷벽 근처 느린 퍽을 대각선으로 걷어냄
           aiMallet.mode = 'BACKWALL_CLEAR';
           const isLeft = puck.x < CENTER_X;
           aiMallet.desiredX = isLeft
@@ -1481,29 +1604,61 @@
       }
 
       function stepPhysics(dt) {
-        playerMallet.prevX = playerMallet.x;
-        playerMallet.prevY = playerMallet.y;
+        const dtScale = dt * 60;
 
-        const followLerp = 1 - Math.pow(0.0001, dt);
-        playerMallet.x += (playerMallet.targetX - playerMallet.x) * followLerp;
-        playerMallet.y += (playerMallet.targetY - playerMallet.y) * followLerp;
+        // 직전 프레임 말렛 좌표를 시작점으로 보존 (8단계 서브스텝 선형 보간용)
+        playerMallet.prevX = playerMallet.frameStartX;
+        playerMallet.prevY = playerMallet.frameStartY;
+        playerMallet.x = playerMallet.targetX;
+        playerMallet.y = playerMallet.targetY;
 
-        const rawVx = (playerMallet.x - playerMallet.prevX) / dt;
-        const rawVy = (playerMallet.y - playerMallet.prevY) / dt;
-        playerMallet.vx = playerMallet.vx * 0.35 + rawVx * 0.65;
-        playerMallet.vy = playerMallet.vy * 0.35 + rawVy * 0.65;
+        // 최근 ~35ms 롤링 윈도우 샘플과 프레임 변위를 결합해 스매시 속도 계산
+        const frameVx = (playerMallet.x - playerMallet.prevX) / dt;
+        const frameVy = (playerMallet.y - playerMallet.prevY) / dt;
+        let sampleVx = frameVx;
+        let sampleVy = frameVy;
+
+        const nowMs = performance.now();
+        const history = playerMallet.sampleHistory;
+        if (history.length >= 2) {
+          const oldest = history[0];
+          const newest = history[history.length - 1];
+          // 손가락을 멈추고 가만히 대고 있는 경우(최근 샘플 경과 > 45ms) 잔류 속도 제거
+          if (nowMs - newest.t > 45) {
+            sampleVx = 0;
+            sampleVy = 0;
+          } else {
+            const spanSec = (newest.t - oldest.t) / 1000;
+            if (spanSec > 0.002) {
+              sampleVx = (newest.x - oldest.x) / spanSec;
+              sampleVy = (newest.y - oldest.y) / spanSec;
+            }
+          }
+        }
+
+        const rawVx = sampleVx * 0.65 + frameVx * 0.35;
+        const rawVy = sampleVy * 0.65 + frameVy * 0.35;
+        const velBlend = 1 - Math.pow(0.22, dtScale);
+        playerMallet.vx += (rawVx - playerMallet.vx) * velBlend;
+        playerMallet.vy += (rawVy - playerMallet.vy) * velBlend;
 
         if (state.phase === 'COUNTDOWN') {
           updateAI(dt);
+          playerMallet.frameStartX = playerMallet.x;
+          playerMallet.frameStartY = playerMallet.y;
           return;
         }
 
-        if (state.phase !== 'PLAYING') return;
+        if (state.phase !== 'PLAYING') {
+          playerMallet.frameStartX = playerMallet.x;
+          playerMallet.frameStartY = playerMallet.y;
+          return;
+        }
 
         updateAI(dt);
 
         const subDt = dt / SUBSTEPS;
-        const subFriction = Math.pow(PUCK_FRICTION, 1 / SUBSTEPS);
+        const subFriction = Math.pow(PUCK_FRICTION, dtScale / SUBSTEPS);
 
         for (let s = 1; s <= SUBSTEPS; s++) {
           const t = s / SUBSTEPS;
@@ -1521,9 +1676,14 @@
           resolveMalletCollision(aiMallet, amX, amY, true);
 
           if (resolveWallAndGoalCollisions()) {
+            playerMallet.frameStartX = playerMallet.x;
+            playerMallet.frameStartY = playerMallet.y;
             return;
           }
         }
+
+        playerMallet.frameStartX = playerMallet.x;
+        playerMallet.frameStartY = playerMallet.y;
 
         const speed = Math.hypot(puck.vx, puck.vy);
         if (speed > 340) {
@@ -1565,10 +1725,13 @@
 
         playerMallet.x = CENTER_X;
         playerMallet.y = PLAY_BOTTOM - 96;
+        playerMallet.frameStartX = playerMallet.x;
+        playerMallet.frameStartY = playerMallet.y;
         playerMallet.prevX = playerMallet.x;
         playerMallet.prevY = playerMallet.y;
         playerMallet.targetX = playerMallet.x;
         playerMallet.targetY = playerMallet.y;
+        playerMallet.sampleHistory.length = 0;
         playerMallet.vx = 0;
         playerMallet.vy = 0;
 
@@ -1646,7 +1809,7 @@
       }
 
       /* ------------------------------------------------------------------------
-         10. 캔버스 렌더링 (safeRadialGradient 및 0/NaN 방어 적용)
+         10. 캔버스 렌더링 (safeRadialGradient 및 0x0 방어 가드 적용)
          ------------------------------------------------------------------------ */
       function drawPuck() {
         for (let i = 0; i < puck.trail.length; i++) {
@@ -1749,6 +1912,9 @@
       }
 
       function updateAndDrawEffects(dt) {
+        const dtScale = dt * 60;
+        const particleDrag = Math.pow(0.93, dtScale);
+
         for (let i = shockwaves.length - 1; i >= 0; i--) {
           const sw = shockwaves[i];
           sw.r += (sw.maxR - sw.r) * Math.min(1, dt * 14);
@@ -1771,8 +1937,8 @@
           const p = particles[i];
           p.x += p.vx * dt;
           p.y += p.vy * dt;
-          p.vx *= 0.93;
-          p.vy *= 0.93;
+          p.vx *= particleDrag;
+          p.vy *= particleDrag;
           p.life -= dt;
           if (p.life <= 0) {
             particles.splice(i, 1);
@@ -1804,7 +1970,7 @@
       }
 
       function render(dt) {
-        if (canvas.width <= 0 || canvas.height <= 0) return;
+        if (!ctx || canvas.width <= 0 || canvas.height <= 0) return;
         const scaleX = safeFinite(canvas.width / TABLE_W, 1);
         const scaleY = safeFinite(canvas.height / TABLE_H, 1);
         if (scaleX <= 0 || scaleY <= 0) return;
@@ -1819,7 +1985,10 @@
           ctx.translate(sx, sy);
         }
 
-        ctx.drawImage(bgCanvas, 0, 0);
+        if (bgCanvas.width > 0 && bgCanvas.height > 0) {
+          ctx.drawImage(bgCanvas, 0, 0, TABLE_W, TABLE_H);
+        }
+
         updateAndDrawEffects(dt);
         drawPuck();
         drawMallet(aiMallet, '#0284c7', '#075985', '#7dd3fc');
@@ -1890,16 +2059,27 @@
       });
 
       window.addEventListener('resize', resizeStage);
+      window.addEventListener('scroll', updateCachedCanvasRect, { passive: true });
       window.addEventListener('orientationchange', () => {
         setTimeout(resizeStage, 120);
       });
 
       function initGame() {
-        buildTableBackground();
         resizeStage();
         setDifficulty('normal');
         updateScoreboardUI();
         resetPositionsForServe('CENTER');
+
+        // 컨테이너 크기 변경 감지를 위한 ResizeObserver 등록
+        try {
+          if (typeof ResizeObserver !== 'undefined' && stageArea) {
+            const observer = new ResizeObserver(() => {
+              resizeStage();
+            });
+            observer.observe(stageArea);
+          }
+        } catch (err) {}
+
         requestAnimationFrame(gameLoop);
       }
 
