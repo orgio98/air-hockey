@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="air-hockey-icon.png" />
   <link rel="icon" type="image/png" href="air-hockey-icon.png" />
   <title>에어 하키 - 1인용 · 2인용 · 온라인 아케이드</title>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     /* ==========================================================================
        1. 전역 레이아웃 및 iPad / 모바일 Safari 대응 (100dvh, Safe Area, 스크롤 차단)
@@ -2767,12 +2767,40 @@
         conn.on('error', handlePeerDisconnected);
       }
 
+      const OFFLINE_MSG =
+        '오프라인 상태입니다. 온라인 대전은 인터넷이 필요하지만 1인용·2인용은 그대로 즐길 수 있습니다.';
+      const PEER_LIB_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+      let peerLibLoading = false;
+
+      // 오프라인으로 시작해 PeerJS가 없을 때, 인터넷이 돌아오면 다시 불러온다
+      function loadPeerLibrary() {
+        setOnlineFeedback('온라인 모듈을 불러오는 중...');
+        if (peerLibLoading) return;
+        peerLibLoading = true;
+        const el = document.createElement('script');
+        el.src = PEER_LIB_URL;
+        el.onload = () => {
+          peerLibLoading = false;
+          setOnlineFeedback('준비되었습니다. 다시 한 번 눌러 주세요.');
+        };
+        el.onerror = () => {
+          peerLibLoading = false;
+          el.remove();
+          setOnlineFeedback('온라인 모듈을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.', true);
+        };
+        document.head.appendChild(el);
+      }
+
       function createOnlineRoom() {
         sound.unlock();
         sound.playClick();
 
+        if (navigator.onLine === false) {
+          setOnlineFeedback(OFFLINE_MSG, true);
+          return;
+        }
         if (typeof window.Peer !== 'function') {
-          setOnlineFeedback('PeerJS 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.', true);
+          loadPeerLibrary();
           return;
         }
 
@@ -2839,8 +2867,12 @@
         sound.unlock();
         sound.playClick();
 
+        if (navigator.onLine === false) {
+          setOnlineFeedback(OFFLINE_MSG, true);
+          return;
+        }
         if (typeof window.Peer !== 'function') {
-          setOnlineFeedback('PeerJS 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.', true);
+          loadPeerLibrary();
           return;
         }
 
@@ -2961,6 +2993,9 @@
           modalText.innerHTML = '4자리 방 코드를 만들거나 친구의 코드를 입력해<br />실시간 <strong>1:1 온라인 대전</strong>을 즐기세요!';
           startMatchBtn.classList.add('hidden');
           gameOverlay.classList.remove('hidden');
+          if (navigator.onLine === false) {
+            setOnlineFeedback(OFFLINE_MSG, true);
+          }
           return;
         }
 
@@ -3502,6 +3537,24 @@
         cleanupOnlineSession(true);
         setOnlineFeedback('연결이 취소되었습니다. 다시 방을 만들거나 입장해 주세요.');
       });
+
+      window.addEventListener('offline', () => {
+        if (state.mode === 'online' && online.status === 'idle') {
+          setOnlineFeedback(OFFLINE_MSG, true);
+        }
+      });
+      window.addEventListener('online', () => {
+        if (state.mode === 'online' && online.status === 'idle') {
+          setOnlineFeedback('방 코드를 만들거나 입력해 대전을 시작하세요.');
+        }
+      });
+
+      // 오프라인 실행용 서비스 워커 등록 (https 또는 localhost로 열었을 때만 동작)
+      if ('serviceWorker' in navigator && window.isSecureContext && /^https?:$/.test(location.protocol)) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('sw.js').catch(() => {});
+        });
+      }
 
       window.addEventListener('resize', resizeCanvas);
       window.addEventListener('scroll', updateCachedCanvasRect, { passive: true });
